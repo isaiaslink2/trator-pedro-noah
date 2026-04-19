@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Pedro & Noah - Trator do Vovô</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: linear-gradient(180deg, #87CEEB 0%, #B0E0E6 60%, #8FBC8F 100%);
+    font-family: 'Comic Sans MS', 'Arial', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    user-select: none;
+  }
+  h1 {
+    color: #d2691e;
+    text-shadow: 2px 2px 0 #fff, 4px 4px 0 rgba(0,0,0,0.2);
+    margin-bottom: 10px;
+    font-size: 32px;
+  }
+  #gameContainer {
+    position: relative;
+    border: 6px solid #8B4513;
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+    overflow: hidden;
+  }
+  canvas {
+    display: block;
+    background: linear-gradient(180deg, #87CEEB 0%, #B0E0E6 55%, #90EE90 55%, #7CB342 100%);
+  }
+  #hud {
+    position: absolute;
+    top: 12px;
+    left: 16px;
+    color: #fff;
+    font-weight: bold;
+    font-size: 20px;
+    text-shadow: 2px 2px 0 #000;
+    pointer-events: none;
+  }
+  #best {
+    position: absolute;
+    top: 12px;
+    right: 16px;
+    color: #ffeb3b;
+    font-weight: bold;
+    font-size: 18px;
+    text-shadow: 2px 2px 0 #000;
+    pointer-events: none;
+  }
+  #overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.5);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    text-align: center;
+    padding: 20px;
+  }
+  #overlay.hidden { display: none; }
+  #overlay h2 {
+    font-size: 42px;
+    color: #ffeb3b;
+    text-shadow: 3px 3px 0 #000;
+    margin-bottom: 10px;
+  }
+  #overlay p {
+    font-size: 20px;
+    margin: 6px 0;
+    text-shadow: 2px 2px 0 #000;
+  }
+  .key {
+    display: inline-block;
+    background: #fff;
+    color: #333;
+    padding: 4px 12px;
+    border-radius: 6px;
+    box-shadow: 0 3px 0 #999;
+    font-weight: bold;
+    margin: 0 4px;
+  }
+  #tip {
+    margin-top: 12px;
+    color: #555;
+    font-size: 14px;
+  }
+  #musicBtn, #uploadLabel {
+    position: absolute;
+    bottom: 12px;
+    background: rgba(255,255,255,0.9);
+    border: 2px solid #8B4513;
+    border-radius: 50%;
+    width: 42px;
+    height: 42px;
+    font-size: 20px;
+    cursor: pointer;
+    box-shadow: 0 3px 0 #5d4037;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #musicBtn { right: 12px; }
+  #uploadLabel { right: 64px; }
+  #musicBtn:active, #uploadLabel:active { transform: translateY(2px); box-shadow: 0 1px 0 #5d4037; }
+  #uploadInput { display: none; }
+
+  #jumpBtn {
+    position: absolute;
+    left: 50%;
+    bottom: 18px;
+    transform: translateX(-50%);
+    background: linear-gradient(180deg, #ff9800, #e65100);
+    border: 4px solid #bf360c;
+    border-radius: 70px;
+    padding: 18px 46px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 26px;
+    font-weight: bold;
+    text-shadow: 2px 2px 0 #5d2806;
+    cursor: pointer;
+    box-shadow: 0 6px 0 #7b2200, 0 8px 16px rgba(0,0,0,0.3);
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    z-index: 10;
+  }
+  #jumpBtn:active {
+    transform: translateX(-50%) translateY(4px);
+    box-shadow: 0 2px 0 #7b2200, 0 4px 8px rgba(0,0,0,0.3);
+  }
+  /* Mostra o botão grande em telas touch (iPad, celular) */
+  @media (hover: none) and (pointer: coarse) {
+    #jumpBtn { display: block; }
+    #tip { display: none; }
+  }
+  /* Em desktop mantém só um botão menor discreto */
+  @media (hover: hover) {
+    #jumpBtn {
+      padding: 10px 24px;
+      font-size: 16px;
+      border-radius: 40px;
+      border-width: 2px;
+      box-shadow: 0 3px 0 #7b2200;
+      bottom: 60px;
+      opacity: 0.85;
+    }
+    #jumpBtn:active { box-shadow: 0 1px 0 #7b2200; }
+  }
+</style>
+</head>
+<body>
+  <h1>🚜 Pedro & Noah na Chácara do Vovô</h1>
+  <div id="gameContainer">
+    <canvas id="game" width="900" height="420"></canvas>
+    <div id="hud">Pontos: <span id="score">0</span></div>
+    <div id="best">🏆 Recorde: <span id="bestScore">0</span></div>
+    <div id="overlay">
+      <h2 id="title">Bora andar de trator?</h2>
+      <p id="subtitle">Desvie dos obstáculos da chácara!</p>
+      <p>Aperte <span class="key">ESPAÇO</span> ou <span class="key">↑</span> para pular</p>
+      <p style="margin-top:14px; font-size:16px;">Aperte qualquer tecla, toque o botão ou clique para começar</p>
+    </div>
+    <button id="jumpBtn" type="button">PULAR 🚜</button>
+    <label id="uploadLabel" for="uploadInput" title="Carregar sua música (MP3)">🎶</label>
+    <input id="uploadInput" type="file" accept="audio/*">
+    <button id="musicBtn" title="Ligar/desligar música">🎵</button>
+  </div>
+  <div id="tip">Dica: quanto mais tempo andando, mais rápido fica 💨</div>
+
+<script>
+// ===== "DEUS E EU NO SERTÃO" — Chiptune Karaoke (Web Audio API) =====
+const Music = (() => {
+  let ctx = null, masterGain = null, playing = false, nextNoteTime = 0, timer = null;
+  // Notas (Hz) — tom de Ré Maior
+  const N = {
+    D3:146.83, E3:164.81, Fs3:185.0, G3:196.0, A3:220.0, B3:246.94,
+    D4:293.66, E4:329.63, Fs4:369.99, G4:392.0, A4:440.0, B4:493.88, Cs5:554.37,
+    D5:587.33, E5:659.25, Fs5:739.99, G5:783.99, A5:880.0,
+  };
+  const R = null; // pausa
+
+  // BPM ~92 — ballad sertaneja; 1 beat = semínima = 60/92 = ~0.652s
+  const BEAT = 60 / 92;
+  const _ = (b) => b * BEAT; // dur helper
+
+  // Melodia principal (chorus + estrofe, versão instrumental chiptune
+  // baseada no fraseado de "Deus e Eu No Sertão")
+  const melody = [
+    // "Deus e eu no ser-tão"  — frase 1
+    {n:N.D4, d:_(0.5)}, {n:N.E4, d:_(0.5)}, {n:N.Fs4, d:_(1)},
+    {n:N.A4, d:_(1)},   {n:N.G4, d:_(0.5)}, {n:N.Fs4, d:_(1.5)},
+    // "On-de eu rea-li-zo tu-do de bom"
+    {n:N.Fs4, d:_(0.5)},{n:N.G4, d:_(0.5)}, {n:N.A4, d:_(1)},
+    {n:N.A4, d:_(0.5)}, {n:N.G4, d:_(0.5)}, {n:N.Fs4, d:_(0.5)}, {n:N.E4, d:_(0.5)},
+    {n:N.D4, d:_(2)},
+    // "Deus e eu no ser-tão" (repete, oitava acima)
+    {n:N.D5, d:_(0.5)}, {n:N.E5, d:_(0.5)}, {n:N.Fs5, d:_(1)},
+    {n:N.A5, d:_(1)},   {n:N.G5, d:_(0.5)}, {n:N.Fs5, d:_(1.5)},
+    // "On-de em paz eu vou vi-ver a-té mor-rer"
+    {n:N.E5, d:_(0.5)}, {n:N.Fs5, d:_(0.5)},{n:N.G5, d:_(0.5)},{n:N.A5, d:_(0.5)},
+    {n:N.G5, d:_(0.5)}, {n:N.Fs5, d:_(0.5)},{n:N.E5, d:_(0.5)},{n:N.D5, d:_(0.5)},
+    {n:N.Cs5, d:_(1)},  {n:N.D5, d:_(3)},
+    // ponte instrumental — arpejo descendente
+    {n:N.A4, d:_(0.5)}, {n:N.Fs4, d:_(0.5)},{n:N.D4, d:_(1)},
+    {n:N.A3, d:_(0.5)}, {n:N.D4, d:_(0.5)}, {n:N.Fs4, d:_(0.5)}, {n:N.A4, d:_(0.5)},
+    {n:R,    d:_(1)},
+  ];
+
+  // Linha de baixo (progressão I-V-vi-IV: D-A-Bm-G em Ré)
+  // cada acorde dura 4 beats
+  const bassLine = [
+    N.D3, N.A3, N.D3, N.A3,  // D
+    N.A3, N.E4, N.A3, N.E4,  // A
+    N.B3, N.Fs4, N.B3, N.Fs4, // Bm
+    N.G3, N.D4, N.G3, N.D4,  // G
+    N.D3, N.A3, N.D3, N.A3,  // D
+    N.A3, N.E4, N.A3, N.E4,  // A
+    N.B3, N.Fs4, N.B3, N.Fs4, // Bm
+    N.G3, N.A3, N.D3, N.A3,  // G-A-D-A
+    // ponte
+    N.D3, N.A3, N.D3, N.A3,
+    N.D3, N.A3, N.D3, N.A3,
+  ];
+
+  let melodyIdx = 0, melodyElapsed = 0, bassIdx = 0, drumBeat = 0;
+
+  // Envelope ADSR simples pra chiptune
+  function chipNote(freq, time, dur, gain = 0.15, type = 'square') {
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, time);
+    g.gain.setValueAtTime(0, time);
+    g.gain.linearRampToValueAtTime(gain, time + 0.005);
+    g.gain.linearRampToValueAtTime(gain * 0.7, time + 0.04);
+    g.gain.setValueAtTime(gain * 0.7, time + Math.max(dur - 0.05, 0.05));
+    g.gain.exponentialRampToValueAtTime(0.001, time + dur + 0.02);
+    osc.connect(g).connect(masterGain);
+    osc.start(time);
+    osc.stop(time + dur + 0.05);
+  }
+
+  function kick(time) {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(110, time);
+    o.frequency.exponentialRampToValueAtTime(40, time + 0.12);
+    g.gain.setValueAtTime(0.35, time);
+    g.gain.exponentialRampToValueAtTime(0.001, time + 0.2);
+    o.connect(g).connect(masterGain);
+    o.start(time);
+    o.stop(time + 0.25);
+  }
+
+  function hat(time) {
+    const bufSize = ctx.sampleRate * 0.05;
+    const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) d[i] = (Math.random() * 2 - 1);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 6000;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.08, time);
+    g.gain.exponentialRampToValueAtTime(0.001, time + 0.04);
+    src.connect(hp).connect(g).connect(masterGain);
+    src.start(time);
+  }
+
+  function scheduler() {
+    if (!playing) return;
+    const lookAhead = 0.35;
+    while (nextNoteTime < ctx.currentTime + lookAhead) {
+      // Melodia (square wave 8-bit)
+      const mNote = melody[melodyIdx % melody.length];
+      if (mNote.n !== null) {
+        chipNote(mNote.n, nextNoteTime, mNote.d * 0.92, 0.12, 'square');
+        // harmonia (oitava abaixo, pulse-like com triangle)
+        chipNote(mNote.n / 2, nextNoteTime, mNote.d * 0.92, 0.05, 'triangle');
+      }
+
+      // Baixo anda em semínimas independente da melodia
+      const elapsedBeats = (nextNoteTime - startTime) / BEAT;
+      const bassSlot = Math.floor(elapsedBeats) % bassLine.length;
+      // toca baixo só em cada beat
+      const isBeat = Math.abs(elapsedBeats - Math.round(elapsedBeats)) < 0.02;
+
+      // Drum kick no tempo 1 e 3 de cada compasso (4/4)
+      const beatInBar = Math.floor(elapsedBeats) % 4;
+      const tol = 0.02;
+      if (Math.abs(elapsedBeats - Math.round(elapsedBeats)) < tol) {
+        if (beatInBar === 0 || beatInBar === 2) kick(nextNoteTime);
+        hat(nextNoteTime);
+      }
+
+      nextNoteTime += mNote.d;
+      melodyIdx++;
+    }
+    timer = setTimeout(scheduler, 60);
+  }
+
+  let startTime = 0;
+
+  function start() {
+    if (playing) return;
+    if (!ctx) {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      masterGain = ctx.createGain();
+      masterGain.gain.value = 0.22;
+      // leve reverb/eco via delay
+      const delay = ctx.createDelay();
+      delay.delayTime.value = 0.18;
+      const fb = ctx.createGain();
+      fb.gain.value = 0.18;
+      masterGain.connect(delay);
+      delay.connect(fb);
+      fb.connect(delay);
+      delay.connect(ctx.destination);
+      masterGain.connect(ctx.destination);
+    }
+    if (ctx.state === 'suspended') ctx.resume();
+    playing = true;
+    startTime = ctx.currentTime + 0.1;
+    nextNoteTime = startTime;
+    melodyIdx = 0;
+    // agenda baixo em paralelo (thread dedicada via setInterval)
+    scheduleBass();
+    scheduler();
+  }
+
+  let bassTimer = null;
+  function scheduleBass() {
+    if (bassTimer) clearInterval(bassTimer);
+    let beatCount = 0;
+    const tickBass = () => {
+      if (!playing) { clearInterval(bassTimer); return; }
+      const t = startTime + beatCount * BEAT;
+      if (t < ctx.currentTime + 0.4 && t > ctx.currentTime - 0.1) {
+        const note = bassLine[beatCount % bassLine.length];
+        chipNote(note, t, BEAT * 0.88, 0.14, 'sawtooth');
+      }
+      beatCount++;
+    };
+    // preenche adiantado
+    const fillAhead = () => {
+      while (startTime + beatCount * BEAT < ctx.currentTime + 0.5) tickBass();
+    };
+    bassTimer = setInterval(fillAhead, 100);
+  }
+
+  function stop() {
+    playing = false;
+    if (timer) clearTimeout(timer);
+    if (bassTimer) clearInterval(bassTimer);
+  }
+  function toggle() { playing ? stop() : start(); return playing; }
+  return { start, stop, toggle, isPlaying: () => playing };
+})();
+
+// ===== Player de MP3 do usuário (iPad/desktop upload) =====
+const userAudio = new Audio();
+userAudio.loop = true;
+userAudio.volume = 0.55;
+let usingUserAudio = false;
+
+const uploadInput = document.getElementById('uploadInput');
+const uploadLabel = document.getElementById('uploadLabel');
+uploadInput.addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const url = URL.createObjectURL(file);
+  userAudio.src = url;
+  userAudio.play().then(() => {
+    Music.stop(); // desliga chiptune
+    usingUserAudio = true;
+    uploadLabel.textContent = '🎶';
+    musicBtn.textContent = '🎵';
+  }).catch(err => {
+    console.warn('Falha ao tocar áudio:', err);
+    alert('Não consegui tocar esse arquivo. Tenta um MP3.');
+  });
+  // persiste no localStorage em base64 (só arquivos pequenos <5MB)
+  if (file.size < 5 * 1024 * 1024) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      try { localStorage.setItem('trator_music', reader.result); } catch(_) {}
+    };
+    reader.readAsDataURL(file);
+  }
+});
+
+// Restaura música salva
+(() => {
+  const saved = localStorage.getItem('trator_music');
+  if (saved) { userAudio.src = saved; }
+})();
+
+const musicBtn = document.getElementById('musicBtn');
+musicBtn.addEventListener('click', () => {
+  if (userAudio.src && (usingUserAudio || userAudio.paused === false || localStorage.getItem('trator_music'))) {
+    // toggle da música do usuário
+    if (userAudio.paused) {
+      userAudio.play().then(() => { usingUserAudio = true; musicBtn.textContent = '🎵'; })
+        .catch(()=>{});
+    } else {
+      userAudio.pause();
+      musicBtn.textContent = '🔇';
+    }
+    return;
+  }
+  const on = Music.toggle();
+  musicBtn.textContent = on ? '🎵' : '🔇';
+});
+
+// ===== Botão de PULAR (touch/iPad) =====
+const jumpBtn = document.getElementById('jumpBtn');
+['touchstart','mousedown'].forEach(ev => {
+  jumpBtn.addEventListener(ev, (e) => {
+    e.preventDefault();
+    startMusicOnFirstInteraction();
+    jump();
+  }, { passive: false });
+});
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+const GROUND_Y = H - 70;
+
+// ===== SPRITES =====
+const SPRITE_NAMES = ['tractor', 'hay', 'log', 'chicken', 'stump', 'tree', 'bg_hill'];
+const sprites = {};
+let spritesLoaded = 0;
+SPRITE_NAMES.forEach(n => {
+  const img = new Image();
+  img.src = `sprites_trator/${n}.png`;
+  img.onload = () => { spritesLoaded++; };
+  sprites[n] = img;
+});
+const allSpritesReady = () => spritesLoaded === SPRITE_NAMES.length;
+
+const scoreEl = document.getElementById('score');
+const bestEl = document.getElementById('bestScore');
+const overlay = document.getElementById('overlay');
+const titleEl = document.getElementById('title');
+const subtitleEl = document.getElementById('subtitle');
+
+let best = parseInt(localStorage.getItem('trator_best') || '0');
+bestEl.textContent = best;
+
+const state = {
+  running: false,
+  gameOver: false,
+  score: 0,
+  speed: 6,
+  distance: 0,
+  tractor: {
+    x: 90, y: GROUND_Y - 95,
+    w: 170, h: 95,
+    vy: 0, grounded: true,
+    wheelAngle: 0,
+    bob: 0,
+    jumpsLeft: 2
+  },
+  obstacles: [],
+  clouds: [],
+  hills: [],
+  trees: [],
+  spawnTimer: 0,
+  particles: []
+};
+
+// init scenery
+for (let i = 0; i < 6; i++) {
+  state.clouds.push({ x: Math.random()*W, y: 30 + Math.random()*80, s: 0.4 + Math.random()*0.5 });
+}
+for (let i = 0; i < 4; i++) {
+  state.hills.push({ x: i * 300, y: GROUND_Y - 40 - Math.random()*20, r: 120 + Math.random()*40 });
+}
+for (let i = 0; i < 5; i++) {
+  state.trees.push({ x: 200 + i * 220 + Math.random()*100, y: GROUND_Y, s: 0.8 + Math.random()*0.4 });
+}
+
+function resetGame() {
+  state.running = true;
+  state.gameOver = false;
+  state.score = 0;
+  state.speed = 6;
+  state.distance = 0;
+  state.obstacles = [];
+  state.particles = [];
+  state.tractor.y = GROUND_Y - state.tractor.h;
+  state.tractor.vy = 0;
+  state.tractor.grounded = true;
+  state.tractor.jumpsLeft = 2;
+  state.spawnTimer = 0;
+  overlay.classList.add('hidden');
+}
+
+function jump() {
+  if (!state.running) {
+    resetGame();
+    return;
+  }
+  if (state.tractor.jumpsLeft <= 0) return;
+  const isDouble = !state.tractor.grounded;
+  state.tractor.vy = isDouble ? -17 : -20;
+  state.tractor.grounded = false;
+  state.tractor.jumpsLeft--;
+  // partículas: poeira no chão, puff no ar
+  if (isDouble) {
+    for (let i = 0; i < 14; i++) {
+      const ang = (i / 14) * Math.PI * 2;
+      state.particles.push({
+        x: state.tractor.x + state.tractor.w/2 + Math.cos(ang) * 8,
+        y: state.tractor.y + state.tractor.h - 10 + Math.sin(ang) * 4,
+        vx: Math.cos(ang) * 2.5,
+        vy: Math.sin(ang) * 2 + 1,
+        life: 18 + Math.random()*10,
+        size: 3 + Math.random()*3,
+        air: true
+      });
+    }
+  } else {
+    for (let i = 0; i < 8; i++) {
+      state.particles.push({
+        x: state.tractor.x + 40 + Math.random()*60,
+        y: GROUND_Y + 5,
+        vx: (Math.random()-0.5) * 3,
+        vy: -Math.random() * 2,
+        life: 20 + Math.random()*15,
+        size: 4 + Math.random()*4
+      });
+    }
+  }
+}
+
+function startMusicOnFirstInteraction() {
+  // Se tem música salva do user, toca ela; senão, chiptune
+  if (userAudio.src && userAudio.paused) {
+    userAudio.play().then(()=>{ usingUserAudio = true; }).catch(()=>{
+      if (!Music.isPlaying()) Music.start();
+    });
+  } else if (!userAudio.src && !Music.isPlaying()) {
+    Music.start();
+  }
+}
+
+window.addEventListener('keydown', e => {
+  startMusicOnFirstInteraction();
+  if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'ArrowRight') {
+    e.preventDefault();
+    jump();
+  } else if (state.gameOver) {
+    resetGame();
+  }
+});
+canvas.addEventListener('click', () => { startMusicOnFirstInteraction(); jump(); });
+canvas.addEventListener('touchstart', e => { e.preventDefault(); startMusicOnFirstInteraction(); jump(); }, { passive: false });
+
+function spawnObstacle() {
+  const types = ['hay', 'log', 'chicken', 'stump'];
+  const type = types[Math.floor(Math.random() * types.length)];
+  let ob = { type, x: W + 20, hit: false };
+  if (type === 'hay') { ob.w = 68; ob.h = 68; ob.y = GROUND_Y - 68; }
+  else if (type === 'log') { ob.w = 85; ob.h = 36; ob.y = GROUND_Y - 36; }
+  else if (type === 'chicken') { ob.w = 50; ob.h = 55; ob.y = GROUND_Y - 55; ob.bob = 0; }
+  else { ob.w = 55; ob.h = 55; ob.y = GROUND_Y - 55; }
+  state.obstacles.push(ob);
+}
+
+function aabb(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+function update() {
+  if (!state.running) return;
+
+  state.distance += state.speed;
+  state.score = Math.floor(state.distance / 10);
+  scoreEl.textContent = state.score;
+  // speed up gradually
+  state.speed = 6 + Math.min(state.score / 120, 8);
+
+  // tractor physics
+  state.tractor.vy += 0.7;
+  state.tractor.y += state.tractor.vy;
+  if (state.tractor.y >= GROUND_Y - state.tractor.h) {
+    state.tractor.y = GROUND_Y - state.tractor.h;
+    state.tractor.vy = 0;
+    state.tractor.grounded = true;
+    state.tractor.jumpsLeft = 2;
+  }
+  state.tractor.wheelAngle += state.speed * 0.05;
+
+  // scenery
+  state.clouds.forEach(c => { c.x -= 0.5 * c.s; if (c.x < -80) { c.x = W + 40; c.y = 30 + Math.random()*80; }});
+  state.hills.forEach(h => { h.x -= state.speed * 0.2; if (h.x < -200) h.x += 4 * 300; });
+  state.trees.forEach(t => { t.x -= state.speed * 0.6; if (t.x < -50) { t.x = W + 100 + Math.random()*200; t.s = 0.8 + Math.random()*0.4; }});
+
+  // spawn
+  state.spawnTimer -= state.speed;
+  if (state.spawnTimer <= 0) {
+    spawnObstacle();
+    state.spawnTimer = 280 + Math.random() * 220;
+  }
+
+  // obstacles
+  state.obstacles.forEach(o => {
+    o.x -= state.speed;
+    if (o.type === 'chicken') {
+      o.bob += 0.2;
+      o.y = GROUND_Y - 55 + Math.sin(o.bob) * 2;
+    }
+  });
+  // tractor bounce quando no chão
+  if (state.tractor.grounded) {
+    state.tractor.bob += state.speed * 0.05;
+  }
+  state.obstacles = state.obstacles.filter(o => o.x + o.w > -20);
+
+  // particles
+  state.particles.forEach(p => {
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += 0.1;
+    p.life--;
+  });
+  state.particles = state.particles.filter(p => p.life > 0);
+
+  // hitbox bem estreita e alta o suficiente pra que o pulo sempre passe livre
+  const hb = {
+    x: state.tractor.x + 60,
+    y: state.tractor.y + 45,
+    w: state.tractor.w - 115,
+    h: state.tractor.h - 55
+  };
+  for (const o of state.obstacles) {
+    if (aabb(hb, o)) {
+      state.running = false;
+      state.gameOver = true;
+      if (state.score > best) {
+        best = state.score;
+        localStorage.setItem('trator_best', best);
+        bestEl.textContent = best;
+      }
+      titleEl.textContent = '💥 Aí não, cuidado!';
+      subtitleEl.textContent = `Pontos: ${state.score} ${state.score === best && best > 0 ? '🏆 NOVO RECORDE!' : ''}`;
+      overlay.classList.remove('hidden');
+      break;
+    }
+  }
+}
+
+function drawCloud(c) {
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.beginPath();
+  ctx.arc(c.x, c.y, 18*c.s, 0, Math.PI*2);
+  ctx.arc(c.x + 20*c.s, c.y + 4, 22*c.s, 0, Math.PI*2);
+  ctx.arc(c.x + 40*c.s, c.y, 18*c.s, 0, Math.PI*2);
+  ctx.arc(c.x + 20*c.s, c.y - 10*c.s, 16*c.s, 0, Math.PI*2);
+  ctx.fill();
+}
+
+function drawHill(h) {
+  ctx.fillStyle = '#6B8E23';
+  ctx.beginPath();
+  ctx.arc(h.x, h.y, h.r, Math.PI, 0);
+  ctx.fill();
+}
+
+function drawTree(t) {
+  const s = t.s;
+  const w = 110 * s, h = 130 * s;
+  if (sprites.tree.complete && sprites.tree.naturalWidth) {
+    ctx.drawImage(sprites.tree, t.x - w/2, t.y - h, w, h);
+  } else {
+    // fallback simples
+    ctx.fillStyle = '#654321';
+    ctx.fillRect(t.x - 6*s, t.y - 30*s, 12*s, 30*s);
+    ctx.fillStyle = '#228B22';
+    ctx.beginPath();
+    ctx.arc(t.x, t.y - 42*s, 22*s, 0, Math.PI*2);
+    ctx.fill();
+  }
+}
+
+function drawTractor() {
+  const t = state.tractor;
+  let x = t.x, y = t.y;
+  // bounce quando no chão
+  if (t.grounded) y += Math.sin(t.bob) * 1.5;
+  ctx.save();
+
+  // shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.beginPath();
+  ctx.ellipse(x + t.w/2, GROUND_Y + 8, t.w/2 - 10, 8, 0, 0, Math.PI*2);
+  ctx.fill();
+
+  // sprite do trator com Pedro e Noah
+  if (sprites.tractor.complete && sprites.tractor.naturalWidth) {
+    ctx.drawImage(sprites.tractor, x, y, t.w, t.h);
+    ctx.restore();
+    return;
+  }
+
+  // back big wheel
+  drawWheel(x + 25, y + t.h, 22, t.wheelAngle);
+  // front small wheel
+  drawWheel(x + t.w - 22, y + t.h - 5, 15, t.wheelAngle * 1.3);
+
+  // tractor body — orange
+  ctx.fillStyle = '#ff8c00';
+  // rear body (engine hood)
+  ctx.fillRect(x + 10, y + 20, 60, 40);
+  // cabin base
+  ctx.fillRect(x + 60, y + 10, 55, 50);
+  // front grill
+  ctx.fillStyle = '#e67300';
+  ctx.fillRect(x + 2, y + 30, 14, 25);
+  // chimney
+  ctx.fillStyle = '#444';
+  ctx.fillRect(x + 20, y - 10, 7, 15);
+  // smoke
+  ctx.fillStyle = 'rgba(120,120,120,0.6)';
+  ctx.beginPath();
+  ctx.arc(x + 24, y - 15 + Math.sin(Date.now()/200)*2, 5, 0, Math.PI*2);
+  ctx.arc(x + 27, y - 22 + Math.sin(Date.now()/200+1)*2, 4, 0, Math.PI*2);
+  ctx.fill();
+
+  // cabin window
+  ctx.fillStyle = '#b3e5fc';
+  ctx.fillRect(x + 65, y + 14, 45, 28);
+  ctx.strokeStyle = '#333';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x + 65, y + 14, 45, 28);
+
+  // ===== Pedro (9 anos, maior) — esquerda =====
+  const pcx = x + 74, pcy = y + 20;
+  // skin (branco)
+  ctx.fillStyle = '#ffe0bd';
+  ctx.beginPath();
+  ctx.arc(pcx, pcy, 8, 0, Math.PI*2);
+  ctx.fill();
+  // cabelo castanho escuro
+  ctx.fillStyle = '#2e1a0f';
+  ctx.beginPath();
+  ctx.arc(pcx, pcy - 2, 8, Math.PI + 0.2, -0.2);
+  ctx.fill();
+  // chapéu de palha caipira
+  ctx.fillStyle = '#d4a94a';
+  ctx.beginPath();
+  ctx.ellipse(pcx, pcy - 5, 14, 3, 0, 0, Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle = '#c69233';
+  ctx.fillRect(pcx - 6, pcy - 12, 12, 7);
+  ctx.fillStyle = '#8b4513';
+  ctx.fillRect(pcx - 6, pcy - 7, 12, 2);
+  // olhos
+  ctx.fillStyle = '#000';
+  ctx.fillRect(pcx - 3, pcy, 1.5, 1.5);
+  ctx.fillRect(pcx + 1.5, pcy, 1.5, 1.5);
+  // camisa xadrez vermelha
+  ctx.fillStyle = '#c62828';
+  ctx.fillRect(pcx - 7, pcy + 8, 14, 14);
+  ctx.strokeStyle = '#7f0000';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.moveTo(pcx - 7 + i*5, pcy + 8);
+    ctx.lineTo(pcx - 7 + i*5, pcy + 22);
+    ctx.moveTo(pcx - 7, pcy + 11 + i*4);
+    ctx.lineTo(pcx + 7, pcy + 11 + i*4);
+    ctx.stroke();
+  }
+
+  // ===== Noah (5 anos, menor) — direita =====
+  const ncx = x + 100, ncy = y + 26;
+  // skin
+  ctx.fillStyle = '#ffe0bd';
+  ctx.beginPath();
+  ctx.arc(ncx, ncy, 6, 0, Math.PI*2);
+  ctx.fill();
+  // cabelo castanho escuro
+  ctx.fillStyle = '#2e1a0f';
+  ctx.beginPath();
+  ctx.arc(ncx, ncy - 1, 6, Math.PI + 0.2, -0.2);
+  ctx.fill();
+  // chapéu de palha menor
+  ctx.fillStyle = '#d4a94a';
+  ctx.beginPath();
+  ctx.ellipse(ncx, ncy - 4, 11, 2.5, 0, 0, Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle = '#c69233';
+  ctx.fillRect(ncx - 4.5, ncy - 10, 9, 6);
+  ctx.fillStyle = '#8b4513';
+  ctx.fillRect(ncx - 4.5, ncy - 5.5, 9, 1.5);
+  // olhos
+  ctx.fillStyle = '#000';
+  ctx.fillRect(ncx - 2.2, ncy + 1, 1.3, 1.3);
+  ctx.fillRect(ncx + 1, ncy + 1, 1.3, 1.3);
+  // camisa xadrez azul
+  ctx.fillStyle = '#1565c0';
+  ctx.fillRect(ncx - 5, ncy + 6, 10, 11);
+  ctx.strokeStyle = '#0d47a1';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.moveTo(ncx - 5 + i*4, ncy + 6);
+    ctx.lineTo(ncx - 5 + i*4, ncy + 17);
+    ctx.moveTo(ncx - 5, ncy + 9 + i*3);
+    ctx.lineTo(ncx + 5, ncy + 9 + i*3);
+    ctx.stroke();
+  }
+
+  // headlight
+  ctx.fillStyle = '#fff59d';
+  ctx.beginPath();
+  ctx.arc(x + 8, y + 38, 4, 0, Math.PI*2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawWheel(cx, cy, r, angle) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  // tire
+  ctx.fillStyle = '#1a1a1a';
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI*2);
+  ctx.fill();
+  // hub
+  ctx.fillStyle = '#eeeeee';
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.4, 0, Math.PI*2);
+  ctx.fill();
+  // spokes
+  ctx.rotate(angle);
+  ctx.strokeStyle = '#666';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 4; i++) {
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(i*Math.PI/2) * r * 0.85, Math.sin(i*Math.PI/2) * r * 0.85);
+    ctx.stroke();
+    ctx.rotate(Math.PI/2);
+  }
+  ctx.restore();
+}
+
+function drawObstacle(o) {
+  const x = o.x, y = o.y;
+  // sombra
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.beginPath();
+  ctx.ellipse(x + o.w/2, GROUND_Y + 6, o.w/2 - 4, 5, 0, 0, Math.PI*2);
+  ctx.fill();
+  // sprite
+  const spr = sprites[o.type];
+  if (spr && spr.complete && spr.naturalWidth) {
+    ctx.drawImage(spr, x, y, o.w, o.h);
+    return;
+  }
+  // fallback (desenho antigo)
+  if (o.type === 'hay') {
+    // hay bale
+    ctx.fillStyle = '#daa520';
+    ctx.fillRect(x, y, o.w, o.h);
+    ctx.strokeStyle = '#8b6914';
+    ctx.lineWidth = 2;
+    for (let i = 1; i < 4; i++) {
+      ctx.beginPath();
+      ctx.moveTo(x, y + (o.h/4)*i);
+      ctx.lineTo(x + o.w, y + (o.h/4)*i);
+      ctx.stroke();
+    }
+    ctx.strokeRect(x, y, o.w, o.h);
+    // hay texture
+    ctx.strokeStyle = '#b8860b';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 12; i++) {
+      const hx = x + Math.random() * o.w;
+      const hy = y + Math.random() * o.h;
+      ctx.beginPath();
+      ctx.moveTo(hx, hy);
+      ctx.lineTo(hx + 4, hy + 2);
+      ctx.stroke();
+    }
+  } else if (o.type === 'log') {
+    ctx.fillStyle = '#8b5a2b';
+    ctx.fillRect(x, y, o.w, o.h);
+    ctx.fillStyle = '#a0522d';
+    ctx.beginPath();
+    ctx.ellipse(x, y + o.h/2, 6, o.h/2, 0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle = '#d2b48c';
+    ctx.beginPath();
+    ctx.arc(x, y + o.h/2, 3, 0, Math.PI*2);
+    ctx.fill();
+    ctx.strokeStyle = '#5d3a1a';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, o.w, o.h);
+  } else if (o.type === 'chicken') {
+    // body
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(x + o.w/2, y + o.h*0.65, o.w/2, o.h*0.35, 0, 0, Math.PI*2);
+    ctx.fill();
+    // head
+    ctx.beginPath();
+    ctx.arc(x + o.w*0.75, y + o.h*0.3, o.w*0.3, 0, Math.PI*2);
+    ctx.fill();
+    // comb
+    ctx.fillStyle = '#e53935';
+    ctx.beginPath();
+    ctx.arc(x + o.w*0.75, y + o.h*0.08, 4, 0, Math.PI*2);
+    ctx.arc(x + o.w*0.65, y + o.h*0.12, 3, 0, Math.PI*2);
+    ctx.arc(x + o.w*0.85, y + o.h*0.12, 3, 0, Math.PI*2);
+    ctx.fill();
+    // beak
+    ctx.fillStyle = '#ff9800';
+    ctx.beginPath();
+    ctx.moveTo(x + o.w*0.95, y + o.h*0.3);
+    ctx.lineTo(x + o.w*1.05, y + o.h*0.32);
+    ctx.lineTo(x + o.w*0.95, y + o.h*0.38);
+    ctx.fill();
+    // eye
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.arc(x + o.w*0.8, y + o.h*0.28, 1.5, 0, Math.PI*2);
+    ctx.fill();
+    // legs
+    ctx.strokeStyle = '#ff9800';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x + o.w*0.4, y + o.h*0.95); ctx.lineTo(x + o.w*0.4, y + o.h);
+    ctx.moveTo(x + o.w*0.6, y + o.h*0.95); ctx.lineTo(x + o.w*0.6, y + o.h);
+    ctx.stroke();
+  } else if (o.type === 'stump') {
+    // stump
+    ctx.fillStyle = '#8b5a2b';
+    ctx.fillRect(x + 4, y + 8, o.w - 8, o.h - 8);
+    // top
+    ctx.fillStyle = '#d2b48c';
+    ctx.beginPath();
+    ctx.ellipse(x + o.w/2, y + 8, o.w/2 - 2, 6, 0, 0, Math.PI*2);
+    ctx.fill();
+    // rings
+    ctx.strokeStyle = '#8b5a2b';
+    ctx.lineWidth = 1;
+    for (let i = 1; i < 4; i++) {
+      ctx.beginPath();
+      ctx.ellipse(x + o.w/2, y + 8, (o.w/2-2) * (i/4), 6 * (i/4), 0, 0, Math.PI*2);
+      ctx.stroke();
+    }
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+
+  // sky gradient already on canvas bg, but also paint sun
+  ctx.fillStyle = '#FFD54F';
+  ctx.beginPath();
+  ctx.arc(W - 80, 70, 35, 0, Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255, 235, 59, 0.4)';
+  ctx.beginPath();
+  ctx.arc(W - 80, 70, 50, 0, Math.PI*2);
+  ctx.fill();
+
+  // clouds
+  state.clouds.forEach(drawCloud);
+
+  // hills
+  state.hills.forEach(drawHill);
+
+  // ground line
+  ctx.fillStyle = '#7CB342';
+  ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+  // dirt
+  ctx.fillStyle = '#6d4c2a';
+  ctx.fillRect(0, GROUND_Y + 30, W, H - GROUND_Y - 30);
+
+  // grass tufts + tracks
+  ctx.fillStyle = '#558b2f';
+  for (let i = 0; i < 30; i++) {
+    const gx = (i * 60 - (state.distance * 0.3) % 60);
+    ctx.beginPath();
+    ctx.moveTo(gx, GROUND_Y);
+    ctx.lineTo(gx + 3, GROUND_Y - 6);
+    ctx.lineTo(gx + 6, GROUND_Y);
+    ctx.fill();
+  }
+
+  // fence in background
+  ctx.strokeStyle = '#8b5a2b';
+  ctx.lineWidth = 3;
+  const fenceY = GROUND_Y - 20;
+  for (let i = 0; i < 20; i++) {
+    const fx = (i * 80 - (state.distance * 0.4) % 80);
+    ctx.beginPath();
+    ctx.moveTo(fx, fenceY);
+    ctx.lineTo(fx, fenceY - 25);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(0, fenceY - 10);
+  ctx.lineTo(W, fenceY - 10);
+  ctx.moveTo(0, fenceY - 20);
+  ctx.lineTo(W, fenceY - 20);
+  ctx.stroke();
+
+  // trees
+  state.trees.forEach(drawTree);
+
+  // obstacles
+  state.obstacles.forEach(drawObstacle);
+
+  // dust particles
+  state.particles.forEach(p => {
+    ctx.fillStyle = `rgba(139, 90, 43, ${p.life / 35})`;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+    ctx.fill();
+  });
+
+  // tractor
+  drawTractor();
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+</body>
+</html>
